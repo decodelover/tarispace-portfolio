@@ -4,6 +4,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const bcrypt = require('bcryptjs');
+const { timingSafeEqual } = require('node:crypto');
 
 const pool = require('./db');
 const { ensureDefaults } = require('./bootstrap');
@@ -52,7 +53,7 @@ app.get('/api/health', async (req, res) => {
         await pool.query('SELECT 1');
         return res.json({ status: 'ok' });
     } catch (error) {
-        return res.status(500).json({ status: 'error', message: error.message });
+        return res.status(500).json({ status: 'error' });
     }
 });
 
@@ -92,8 +93,8 @@ app.post('/api/auth/login', async (req, res) => {
 app.post('/api/auth/change-password', authRequired, async (req, res) => {
     const { currentPassword, newPassword } = req.body;
 
-    if (!currentPassword || !newPassword || String(newPassword).length < 6) {
-        return res.status(400).json({ message: 'Current password and a new password (min 6 chars) are required' });
+    if (!currentPassword || typeof newPassword !== 'string' || newPassword.length < 12 || Buffer.byteLength(newPassword, 'utf8') > 72) {
+        return res.status(400).json({ message: 'Current password and a new password (min 12 chars, max 72 bytes) are required' });
     }
 
     const userResult = await pool.query(
@@ -124,15 +125,17 @@ app.post('/api/auth/change-password', authRequired, async (req, res) => {
 app.post('/api/auth/reset-password', async (req, res) => {
     const { email, recoveryKey, newPassword } = req.body;
 
-    if (!email || !recoveryKey || !newPassword || String(newPassword).length < 6) {
-        return res.status(400).json({ message: 'Email, recovery key, and new password (min 6 chars) are required' });
+    if (!email || !recoveryKey || typeof newPassword !== 'string' || newPassword.length < 12 || Buffer.byteLength(newPassword, 'utf8') > 72) {
+        return res.status(400).json({ message: 'Email, recovery key, and new password (min 12 chars, max 72 bytes) are required' });
     }
 
-    if (!process.env.ADMIN_RECOVERY_KEY) {
+    if (typeof process.env.ADMIN_RECOVERY_KEY !== 'string' || process.env.ADMIN_RECOVERY_KEY.length < 32) {
         return res.status(400).json({ message: 'Password reset is disabled on this server' });
     }
 
-    if (recoveryKey !== process.env.ADMIN_RECOVERY_KEY) {
+    const suppliedKey = typeof recoveryKey === 'string' ? Buffer.from(recoveryKey) : Buffer.alloc(0);
+    const configuredKey = Buffer.from(process.env.ADMIN_RECOVERY_KEY);
+    if (suppliedKey.length !== configuredKey.length || !timingSafeEqual(suppliedKey, configuredKey)) {
         return res.status(403).json({ message: 'Recovery key is incorrect' });
     }
 
@@ -483,8 +486,8 @@ app.use((err, req, res, next) => {
 const port = Number(process.env.PORT || 4000);
 
 async function start() {
-    if (!process.env.JWT_SECRET) {
-        throw new Error('JWT_SECRET is not set. Add it to backend/.env');
+    if (typeof process.env.JWT_SECRET !== 'string' || process.env.JWT_SECRET.length < 32) {
+        throw new Error('JWT_SECRET must be a unique, random secret of at least 32 characters.');
     }
 
     await ensureDefaults();

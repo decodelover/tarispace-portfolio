@@ -11,12 +11,14 @@ async function runSchema() {
 }
 
 async function ensureDefaultAdmin() {
-    const email = process.env.DEFAULT_ADMIN_EMAIL || 'admin@example.com';
-    const password = process.env.DEFAULT_ADMIN_PASSWORD || 'demo123';
+    // Bootstrap only an empty installation; restarting must never create a new admin.
+    const existing = await pool.query('SELECT id FROM admin_users LIMIT 1');
+    if (existing.rows.length > 0) return;
 
-    const existing = await pool.query('SELECT id FROM admin_users WHERE email = $1 LIMIT 1', [email]);
-    if (existing.rows.length > 0) {
-        return;
+    const email = String(process.env.DEFAULT_ADMIN_EMAIL || '').trim();
+    const password = process.env.DEFAULT_ADMIN_PASSWORD || '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12 || Buffer.byteLength(password, 'utf8') > 72) {
+        throw new Error('First-run admin requires an explicit email and a unique password of at least 12 characters (maximum 72 bytes).');
     }
 
     const hash = await bcrypt.hash(password, 12);

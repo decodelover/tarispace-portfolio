@@ -1,0 +1,12 @@
+# Local secrets and generated files
+.env
+.env.*
+!.env.example
+!.env.production.example
+node_modules/
+dist/
+.vercel/
+*.pem
+*.key
+*.p12
+*.pfx

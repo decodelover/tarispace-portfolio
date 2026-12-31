@@ -66,12 +66,9 @@ npm run verify:e2e
 npm run messages:dedupe
 ```
 
-## Default Admin Login
+## First-run admin
 
-- Email: `admin@example.com`
-- Password: `demo123`
-
-Change this immediately in production by updating `DEFAULT_ADMIN_PASSWORD` before first run.
+No built-in admin credentials are provided. For an empty database, set `DEFAULT_ADMIN_EMAIL` and a unique `DEFAULT_ADMIN_PASSWORD` (at least 12 characters, at most 72 UTF-8 bytes) in the private environment for initial setup. Existing admin accounts are not modified by changing bootstrap defaults. Rotate existing account passwords separately if exposed; rotate the random JWT secret to invalidate old sessions. Use a unique random recovery key of at least 32 characters or leave it unset to disable recovery. Never commit actual credentials.
 
 ## API Overview
 
